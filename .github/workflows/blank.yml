@@ -1,0 +1,41 @@
+name: Windows VM Environment
+
+on:
+  workflow_dispatch:
+    inputs:
+      win_version:
+        description: 'Windows Version (11 or 10)'
+        required: true
+        default: '11'
+
+jobs:
+  run-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check KVM support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cpu-checker
+          kvm-ok
+
+      - name: Start Windows Container
+        run: |
+          docker run -d --name windows \
+            -e VERSION="${{ github.event.inputs.win_version }}" \
+            -e RAM_SIZE="4G" \
+            -e CPU_CORES="2" \
+            -e DISK_SIZE="40G" \
+            -p 8006:8006 \
+            -p 3389:3389/tcp \
+            -p 3389:3389/udp \
+            --device=/dev/kvm \
+            --cap-add NET_ADMIN \
+            dockurr/windows
+
+      - name: Monitor Windows Boot & Keep Alive
+        run: |
+          echo "Windows is booting. Checking logs..."
+          sleep 30
+          docker logs windows
+          # Keep session active for testing (max runner limit is 6 hours)
+          sleep 21000
